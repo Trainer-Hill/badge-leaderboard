@@ -12,6 +12,7 @@ import components.event_card
 import util.data
 import util.leaderboard
 import util.names
+import util.reports
 import util.seasons
 
 dash.register_page(
@@ -51,76 +52,6 @@ def _summarize_badges(badges, primary_key, secondary_key):
         tier = (b.get('tier') or '').title()
         summary[primary][secondary][tier] += 1
     return summary
-
-
-def _most_unique(badges, primary_key, secondary_key):
-    """Return list of items with the most unique secondary values."""
-    uniques = defaultdict(set)
-    for b in badges:
-        primary = b.get(primary_key)
-        secondary = b.get(secondary_key)
-        if not primary or not secondary:
-            continue
-        if isinstance(primary, dict):
-            primary = primary.get('name') or primary.get('id')
-        if isinstance(secondary, dict):
-            secondary = secondary.get('name') or secondary.get('id')
-        uniques[primary].add(secondary)
-    if not uniques:
-        return []
-    counts = [(p, len(s)) for p, s in uniques.items()]
-    max_count = max(c for _, c in counts)
-    return [(p, c) for p, c in counts if c == max_count]
-
-
-def _locked_in_players(badges, threshold=4):
-    """Return player/deck pairs that earned at least threshold badges on one deck."""
-    badges_by_player_deck = Counter()
-    deck_names = {}
-    for b in badges:
-        trainer = b.get('trainer')
-        deck = b.get('deck')
-        if not trainer or not deck:
-            continue
-        if isinstance(deck, dict):
-            deck_id = deck.get('id') or deck.get('name')
-            deck_name = deck.get('name') or deck_id
-        else:
-            deck_id = deck
-            deck_name = deck
-        if not deck_id:
-            continue
-        badges_by_player_deck[(trainer, deck_id)] += 1
-        deck_names[deck_id] = deck_name
-
-    locked_in_pairs = [
-        (trainer, deck_id, deck_names.get(deck_id, deck_id), count)
-        for (trainer, deck_id), count in badges_by_player_deck.items()
-        if count >= threshold
-    ]
-
-    return sorted(
-        locked_in_pairs,
-        key=lambda item: (-item[3], item[0], item[2])
-    )
-
-
-def _players_with_badges_across_tiers(badges, threshold=4):
-    """Return players who earned badges across at least `threshold` distinct tiers."""
-    tiers_by_player = defaultdict(set)
-    for b in badges:
-        trainer = b.get('trainer')
-        tier = (b.get('tier') or '').strip().title()
-        if not trainer or not tier:
-            continue
-        tiers_by_player[trainer].add(tier)
-
-    qualified_players = [
-        (trainer, len(tiers))
-        for trainer, tiers in tiers_by_player.items()
-        if len(tiers) >= threshold
-    ]
-    return sorted(qualified_players, key=lambda item: (-item[1], item[0]))
 
 
 TIER_WEIGHT_HELP = [html.Div(f'{k.title()} - {v}pt{"s" if v > 1 else ""}') for k, v in util.leaderboard.TIER_WEIGHTS.items()]
@@ -275,8 +206,8 @@ def _totals_badges(badges):
 
 def _season_awards(badges, deck_map=None):
     """Return award badges for season-wide stats."""
-    trainer_unique = [(util.names.public_name(n), c) for n, c in _most_unique(badges, 'trainer', 'deck')]
-    deck_unique = _most_unique(badges, 'deck', 'trainer')
+    trainer_unique = [(util.names.public_name(n), c) for n, c in util.reports.most_unique(badges, 'trainer', 'deck')]
+    deck_unique = util.reports.most_unique(badges, 'deck', 'trainer')
 
     trainer_lb = util.leaderboard.weighted_leaderboard(badges, 'trainer')
     trainer_points = []
@@ -290,25 +221,12 @@ def _season_awards(badges, deck_map=None):
         max_dp = max(item[2] for item in deck_lb)
         deck_points = [(name, f'{pts} pts') for name, _, pts in deck_lb if pts == max_dp]
 
-    locked_in = _locked_in_players(badges)
-    tiers_played = _players_with_badges_across_tiers(badges, threshold=4)
+    locked_in = util.reports.locked_in_players(badges)
+    tiers_played = util.reports.players_with_badges_across_tiers(badges, threshold=4)
 
-    EXTRAS_MIN_BADGES = 3
-    count_map = {name: count for name, count, _ in trainer_lb}
-    extras = util.leaderboard.trainer_extras(badges)
-
-    diversity_min_badges = EXTRAS_MIN_BADGES
-    diversity_sorted = sorted(
-        [(t, div) for t, (_, div) in extras.items() if count_map.get(t, 0) >= EXTRAS_MIN_BADGES],
-        key=lambda x: x[1],
-        reverse=True,
-    )
-    avg_min_badges = EXTRAS_MIN_BADGES
-    avg_sorted = sorted(
-        [(t, avg) for t, (avg, _) in extras.items() if count_map.get(t, 0) >= EXTRAS_MIN_BADGES],
-        key=lambda x: x[1],
-        reverse=True,
-    )
+    EXTRAS_MIN_BADGES = util.reports.EXTRAS_MIN_BADGES
+    diversity_min_badges = avg_min_badges = EXTRAS_MIN_BADGES
+    diversity_sorted, avg_sorted = util.reports.extras_rankings(badges, EXTRAS_MIN_BADGES)
 
     def _award_col(title, items, use_deck=False, col_md=6, col_lg=3):
         if not items:

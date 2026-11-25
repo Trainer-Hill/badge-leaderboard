@@ -29,6 +29,15 @@ TOOLS = [
         ),
     },
     {
+        'title': 'Reports',
+        'icon': 'fa-solid fa-newspaper',
+        'href': '/admin/reports',
+        'description': (
+            'Build a monthly (or season) recap -- leaderboards, top decks, '
+            'awards -- edit the wording, and post it to Discord.'
+        ),
+    },
+    {
         'title': 'Downloads',
         'icon': 'fa-solid fa-download',
         'href': '/admin/downloads',

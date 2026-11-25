@@ -66,11 +66,53 @@ def rename_trainer(old_name, new_name):
         json.dump(ids, f, indent=2)
 
 
-def _mention(trainer):
+def discord_ids():
+    """Return ``{trainer: discord_id}`` for every trainer with a saved ID."""
+    return _load_discord_ids()
+
+
+def mention_for(trainer):
     discord_id = _load_discord_ids().get(trainer)
     if discord_id:
         return f'<@{discord_id}>'
     return trainer
+
+
+def webhook_configured():
+    return bool(_WEBHOOK_URL)
+
+
+def post_report(messages, image_bytes=None, image_name='recap.png'):
+    """Post recap ``messages`` in order via the webhook; attach the image to the first.
+
+    Returns one ``(ok, detail)`` tuple per message so the caller can show what
+    actually went out. Only user mentions can ping (never @everyone/@here).
+    """
+    import time
+    if not _WEBHOOK_URL:
+        return [(False, 'No Discord webhook configured (TH_BL_DISCORD_WEBHOOK).')]
+
+    results = []
+    for i, content in enumerate(messages):
+        payload = {'content': content, 'allowed_mentions': {'parse': ['users']}}
+        try:
+            if i == 0 and image_bytes:
+                resp = requests.post(
+                    _WEBHOOK_URL,
+                    data={'payload_json': json.dumps(payload)},
+                    files={'file': (image_name, image_bytes, 'image/png')},
+                    timeout=20,
+                )
+            else:
+                resp = requests.post(_WEBHOOK_URL, json=payload, timeout=10)
+            resp.raise_for_status()
+            results.append((True, 'sent'))
+        except Exception as e:
+            logger.error('Failed to post report message %d to Discord: %s', i + 1, e)
+            results.append((False, str(e)))
+            break  # keep the remaining messages from posting out of order
+        time.sleep(0.7)  # stay under the webhook rate limit
+    return results
 
 
 
@@ -97,7 +139,7 @@ def post_badge(badge):
     except Exception as e:
         logger.warning('Failed to generate badge image: %s', e)
 
-    mention = _mention(badge.get('trainer', 'Someone'))
+    mention = mention_for(badge.get('trainer', 'Someone'))
     payload = {'content': f'Congrats to {mention} on earning their badge!'}
 
     try:
