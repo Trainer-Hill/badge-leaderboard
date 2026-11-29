@@ -262,6 +262,9 @@ you'll risk entering the event twice. Wait until you land back on the homepage.
 On save:
 
 - The event and all its standings are recorded.
+- **A picture of the event's standings is posted to Discord**, like the "Recent Events"
+  card on the homepage. Turn off **Post standings picture to Discord** (just above the
+  Save button) to skip it.
 - **A Discord announcement is posted for every badge earner** in the event. This is
   immediate and public, so double-check names, decks, and badge toggles before you hit
   save.
@@ -283,9 +286,11 @@ Pick the event and the whole form loads with its saved values. Fix what's wrong 
 
 Worth knowing:
 
-- **Editing does not re-post to Discord.** No duplicate announcements — but also no new
-  announcement if you add a badge earner during an edit. Let people know manually in that
-  case.
+- **Editing does not re-post badge announcements.** No duplicate announcements — but also
+  no new announcement if you add a badge earner during an edit. Let people know manually in
+  that case.
+- To post (or re-post) the standings picture for a saved event, pick it here, turn on
+  **Post standings picture to Discord**, and hit **Update Event**.
 - While editing, the standings load exactly as saved and changing Total Players will
   **not** generate new rows. Use **Add Player** if you need more.
 - Clearing the dropdown resets the form to a blank new event.

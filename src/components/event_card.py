@@ -12,7 +12,7 @@ import components.deck_label
 import util.names
 
 
-def _format_date(value) -> str:
+def format_date(value) -> str:
     if not value:
         return ''
     if not hasattr(value, 'strftime'):
@@ -23,7 +23,7 @@ def _format_date(value) -> str:
     return value.strftime('%B %-d, %Y')
 
 
-def _sorted_standings(event):
+def sorted_standings(event):
     standings = [s for s in (event.get('standings') or []) if isinstance(s, dict)]
     return sorted(
         standings,
@@ -47,7 +47,7 @@ def create_event_card(event, index=None):
         meta_badges.append(dbc.Badge(f'{players} players', color='info'))
 
     rows = []
-    for standing in _sorted_standings(event):
+    for standing in sorted_standings(event):
         earned = bool(standing.get('earned_badge'))
         deck = standing.get('deck')
         check = (
@@ -80,7 +80,7 @@ def create_event_card(event, index=None):
     return dbc.Card([
         dbc.CardHeader([
             html.Div(store, className='h5 mb-1'),
-            html.Div(_format_date(event.get('date')), className='text-muted small mb-2'),
+            html.Div(format_date(event.get('date')), className='text-muted small mb-2'),
             html.Div(meta_badges),
         ]),
         dbc.CardBody(table, class_name='p-0'),

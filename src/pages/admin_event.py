@@ -2,7 +2,8 @@
 
 Saving appends one event record to the events-mode season's data file. Badges
 are derived from standings flagged ``earned_badge`` (see util.normalize), and
-Discord pings go out to badge earners only.
+Discord pings go out to badge earners only. A picture of the event's standings
+can be posted to Discord on save, or later by editing the event.
 
 Store, format, and per-player trainer are select-or-add-new controls populated
 from existing data (same pattern as the badge admin). Pronouns, color,
@@ -19,11 +20,13 @@ from dash import html, dcc, Output, Input, State, ALL, MATCH, Patch, clientside_
 
 import components.CustomRadioInputAIO
 import components.deck_label
+import components.event_card
 import components.layout_access_control
 import util.auth
 import util.badges
 import util.data
 import util.discord
+import util.event_image
 import util.seasons
 
 CRI = components.CustomRadioInputAIO.CustomRadioInputAIO
@@ -50,6 +53,7 @@ next_index_store = f'{PREFIX}-next-index'
 add_player = f'{PREFIX}-add-player'
 badge_hint = f'{PREFIX}-badge-hint'
 save = f'{PREFIX}-save'
+share = f'{PREFIX}-share'
 status = f'{PREFIX}-status'
 # Editing an existing event
 event_select = f'{PREFIX}-event-select'
@@ -213,6 +217,7 @@ def layout(**kwargs):
             decks[deck['id']] = deck
 
     deck_options = _deck_options(decks)
+    webhook_ok = util.discord.webhook_configured()
 
     event_fields = dbc.Row([
         dbc.Col([
@@ -275,6 +280,11 @@ def layout(**kwargs):
                    class_name='mt-1'),
         html.Hr(),
         html.Div(id=status, className='mb-2'),
+        dbc.Switch(
+            id=share, value=webhook_ok, disabled=not webhook_ok,
+            label='Post standings picture to Discord' if webhook_ok
+            else 'Post standings picture to Discord (TH_BL_DISCORD_WEBHOOK is not set)',
+        ),
         dbc.Button([html.I(className='fas fa-save me-1'), 'Save Event'],
                    id=save, color='primary', n_clicks=0),
         dcc.Store(id=deck_store, data=decks),
@@ -440,6 +450,7 @@ def _delete_row(clicks, placement_ids):
     Output(standings_container, 'children', allow_duplicate=True),
     Output(next_index_store, 'data', allow_duplicate=True),
     Output(edit_index, 'data'),
+    Output(share, 'value'),
     Input(event_select, 'value'),
     State(deck_store, 'data'),
     groups=ROLES,
@@ -455,7 +466,8 @@ def _load_event(line, deck_store_data):
     if line is None:
         # Cleared -> reset to a blank new-event form.
         return (None, datetime.date.today().isoformat(), None, 'Locals', 'Standard',
-                [_standing_row(0, 1, True, deck_opts, trainer_options)], 1, None)
+                [_standing_row(0, 1, True, deck_opts, trainer_options)], 1, None,
+                util.discord.webhook_configured())
 
     event = next((e for e in util.seasons.read_events(_events_season())
                   if e.get('_line') == line), None)
@@ -480,6 +492,7 @@ def _load_event(line, deck_store_data):
         rows,
         len(rows),
         line,
+        False,  # re-sharing an existing event is opt-in
     )
 
 
@@ -521,6 +534,7 @@ def _badge_hint(players):
 @dash_auth.protected_callback(
     Output('_pages_location', 'pathname', allow_duplicate=True),
     Output(status, 'children'),
+    Output(edit_index, 'data', allow_duplicate=True),
     Input(save, 'n_clicks'),
     State(CRI.ids.dropdown(store_aio), 'value'),
     State(date_input, 'date'),
@@ -537,20 +551,23 @@ def _badge_hint(players):
     State({'type': f'{PREFIX}-discord', 'index': ALL}, 'value'),
     State(deck_store, 'data'),
     State(edit_index, 'data'),
+    State(share, 'value'),
     groups=ROLES,
+    running=[(Output(save, 'disabled'), True, False)],
     prevent_initial_call=True,
 )
 def _save_event(n_clicks, store_name, date, players, tier, fmt,
                 placements, trainers, deck_ids, earned_flags,
-                pronouns, colors, backgrounds, discord_ids, deck_store_data, edit_line):
+                pronouns, colors, backgrounds, discord_ids, deck_store_data, edit_line,
+                share_standings):
     if not n_clicks:
         raise dash.exceptions.PreventUpdate
 
     season = _events_season()
     if season is None:
-        return dash.no_update, dbc.Alert('No events-mode season configured.', color='danger')
+        return dash.no_update, dbc.Alert('No events-mode season configured.', color='danger'), dash.no_update
     if not store_name or not date:
-        return dash.no_update, dbc.Alert('Store and date are required.', color='danger')
+        return dash.no_update, dbc.Alert('Store and date are required.', color='danger'), dash.no_update
 
     deck_store_data = deck_store_data or {}
     standings = []
@@ -577,7 +594,7 @@ def _save_event(n_clicks, store_name, date, players, tier, fmt,
         standings.append(standing)
 
     if not standings:
-        return dash.no_update, dbc.Alert('Add at least one player.', color='danger')
+        return dash.no_update, dbc.Alert('Add at least one player.', color='danger'), dash.no_update
 
     event = {
         'id': _event_id(store_name, date),
@@ -605,9 +622,14 @@ def _save_event(n_clicks, store_name, date, players, tier, fmt,
             event['id'] = existing.get('id', event['id'])
             event['author'] = existing.get('author') or event['author']
         util.data.update_data_in_file(filename=filename, line_index=edit_line, contents=event)
-        return '/', dash.no_update
+        if share_standings and not _share_standings(event):
+            return dash.no_update, _share_failed_alert(), dash.no_update
+        return '/', dash.no_update, dash.no_update
 
     util.data.append_data_to_file(filename=filename, contents=event)
+
+    # Standings go out first so they head up the run of badge announcements.
+    shared = _share_standings(event) if share_standings else True
 
     for standing in standings:
         if standing.get('earned_badge'):
@@ -623,7 +645,35 @@ def _save_event(n_clicks, store_name, date, players, tier, fmt,
                 'background': standing.get('background'),
             })
 
-    return '/', dash.no_update
+    if not shared:
+        # Stay on the page, now editing the saved event, so that clicking the
+        # button again retries the post instead of adding a duplicate event.
+        saved_line = max(
+            (e['_line'] for e in util.seasons.read_events(season) if e.get('id') == event['id']),
+            default=None,
+        )
+        return dash.no_update, _share_failed_alert(), saved_line
+
+    return '/', dash.no_update, dash.no_update
+
+
+def _share_standings(event):
+    """Post a picture of the event's standings to Discord. Returns success."""
+    png = util.event_image.generate_png(event)
+    if png is None:
+        return False
+    date = components.event_card.format_date(event.get('date'))
+    content = f'Final standings from **{event["store"]}** on {date}'
+    results = util.discord.post_report([content], png, 'standings.png')
+    return all(ok for ok, _ in results)
+
+
+def _share_failed_alert():
+    return dbc.Alert(
+        'The event was saved, but the standings picture could not be posted to Discord. '
+        'Click "Update Event" to try the post again, or turn the switch off to finish without it.',
+        color='warning',
+    )
 
 
 def _to_int(value, default):
