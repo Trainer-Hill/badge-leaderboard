@@ -24,7 +24,7 @@ There is no test suite currently.
 ## Work tracking — Trainer Hill Roadmap
 
 - All work is tracked as GitHub issues on the org project "Trainer Hill Roadmap" (`gh project list --owner Trainer-Hill` for its number; always pass `--owner Trainer-Hill`).
-- Status columns (exact spelling): Backlog → Ready → In progress → In review → Done. Ready is Brad's priority call; never move items into it.
+- Status columns (exact spelling): Backlog → Ready → In progress → Done. Ready is Brad's priority call; never move items into it.
 - Issues are FEATURE-LEVEL: a shippable capability, not a task. Details go in the issue body as a checklist. A new or empty repo should usually have 1–3 issues total.
 - Small TODOs or follow-ups found mid-work: add them as checklist items on the related existing issue. Only propose a new issue if it's a genuinely separate feature.
 - Before starting work, find the matching issue (`gh issue list`); move it to In progress when you start.
