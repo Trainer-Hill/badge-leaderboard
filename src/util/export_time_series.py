@@ -350,8 +350,8 @@ def parse_arguments(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
 
 
 def load_badges(path: Path) -> List[Dict[str, Any]]:
-    """Load badge data from JSONL file."""
-    return read_data_from_file(str(path))
+    """Load badge data from JSONL file, skipping admin-removed records."""
+    return [b for b in read_data_from_file(str(path)) if not b.get('removed')]
 
 
 def _load_image_map(path: Optional[Path]) -> Dict[str, str]:

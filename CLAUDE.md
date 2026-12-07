@@ -35,7 +35,7 @@ There is no test suite currently.
 
 This is a [Plotly Dash](https://dash.plotly.com/) multi-page web application for tracking Pokemon TCG tournament badges. The entry point is `src/app.py`, which initializes the Dash app with `dash.use_pages=True` and registers pages automatically from `src/pages/`.
 
-**Data layer** (`src/util/data.py`): Badges are stored in a newline-delimited JSON file (`src/*.jsonl`). The active file is controlled by the `TH_BL_FILE` env var (defaults to `example.jsonl` for demo mode). Reads are file-mtime cached. All writes append a new JSON line.
+**Data layer** (`src/util/data.py`): Badges are stored in a newline-delimited JSON file (`src/*.jsonl`). The active file is controlled by the `TH_BL_FILE` env var (defaults to `example.jsonl` for demo mode). Reads are file-mtime cached. All writes append a new JSON line. Records are never deleted: removal sets `removed: true` (+ `removed_by`, `removed_at`) on the line, and `util.normalize` / `util.seasons.read_events` skip removed records — any new raw read that feeds the UI must skip them too (`util.data.is_removed`).
 
 **Badge record schema** (one JSON object per line):
 ```json
@@ -61,6 +61,7 @@ This is a [Plotly Dash](https://dash.plotly.com/) multi-page web application for
 - `decks.py` — per-deck badge view with dropdown
 - `admin.py` — protected badge entry form (requires `admin` role)
 - `admin_reports.py` — `/admin/reports`: pick a period + sections, edit the generated draft, post the recap to Discord via `TH_BL_DISCORD_WEBHOOK` (`util.discord.post_report`)
+- `admin_remove.py` — `/admin/remove`: soft-delete (and restore) an event or badge via `util.removal`
 - `rules.py` — static rules page
 - `race.py` — race/chart view (in progress)
 

@@ -353,7 +353,7 @@ def read_participants(season: Optional[int] = None) -> List[dict]:
     return _read_season(season, earned_only=False)
 
 
-def read_events(season: Optional[int] = None) -> List[dict]:
+def read_events(season: Optional[int] = None, include_removed: bool = False) -> List[dict]:
     """Return raw event records (with standings) for events-mode seasons.
 
     Powers the event admin flow (which wants every event in the active
@@ -364,15 +364,21 @@ def read_events(season: Optional[int] = None) -> List[dict]:
     data file). Badges-mode seasons have no events, so they contribute
     nothing. With ``OVERALL``/``None`` this unions events across every
     distinct events-mode data file (deduplicated, since seasons can share one).
+
+    Events an admin marked removed (see :mod:`util.removal`) are left out
+    unless ``include_removed`` is set.
     """
     if is_overall(season):
         events: List[dict] = []
         for filename, mode in data_files().items():
             if mode == 'events':
                 events.extend(util.data.read_data_from_file(filename))
-        return _sort_badges(events)
-
-    season_year = resolve_season(season)
-    if mode_for(season_year) != 'events':
-        return []
-    return util.data.read_data_from_file(data_file_for(season_year))
+        events = _sort_badges(events)
+    else:
+        season_year = resolve_season(season)
+        if mode_for(season_year) != 'events':
+            return []
+        events = util.data.read_data_from_file(data_file_for(season_year))
+    if include_removed:
+        return events
+    return [e for e in events if not util.data.is_removed(e)]

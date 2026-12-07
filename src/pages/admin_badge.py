@@ -69,7 +69,7 @@ def _create_pokemon_options():
 
 @components.layout_access_control.enforce_roles(ROLES)
 def layout(**kwargs):
-    data = util.data.read_data()
+    data = [b for b in util.data.read_data() if not util.data.is_removed(b)]
 
     # Autocomplete values come from every season's data (badges.jsonl + event
     # files), so a trainer/deck/store seen only in another file still suggests.

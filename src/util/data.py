@@ -30,6 +30,16 @@ def _get_file_version(filename):
     return (stats.st_mtime_ns, stats.st_size)
 
 
+def is_removed(record):
+    '''True when a record has been soft-deleted by an admin.
+
+    Records are never deleted from disk -- removal just flags the line (see
+    util.removal) so it drops out of every board and picker but can be
+    restored, and a mistake in the admin UI can't wipe data.
+    '''
+    return bool(isinstance(record, dict) and record.get('removed'))
+
+
 def read_data_from_file(filename):
     '''Read data from file with basic file modification caching'''
     file_version = _get_file_version(filename)

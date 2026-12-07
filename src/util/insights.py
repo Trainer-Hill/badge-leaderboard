@@ -252,7 +252,7 @@ def parse_arguments(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[Iterable[str]] = None) -> None:
     args = parse_arguments(argv)
-    badges = read_data_from_file(str(args.input))
+    badges = [b for b in read_data_from_file(str(args.input)) if not b.get('removed')]
 
     start: Optional[datetime.date] = args.start_date
     end: Optional[datetime.date] = args.end_date

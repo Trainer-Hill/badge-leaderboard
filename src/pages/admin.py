@@ -50,6 +50,15 @@ TOOLS = [
         'description': 'Record an event and its standings for the current (events-mode) season.',
     },
     {
+        'title': 'Remove Events',
+        'icon': 'fa-solid fa-trash-can',
+        'href': '/admin/remove',
+        'description': (
+            'Take a duplicate or mistaken event (or badge) off the boards. '
+            'Soft delete -- it stays in the data file and can be restored.'
+        ),
+    },
+    {
         'title': 'Add Badge',
         'icon': 'fa-solid fa-plus',
         'href': '/admin/badge',

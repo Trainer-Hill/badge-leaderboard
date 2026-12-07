@@ -13,6 +13,9 @@ Seasons can store data in different shapes depending on their ``mode`` (see
 Pages should never read raw records directly; they go through this layer so both
 shapes degrade gracefully to the same internal badge dict.
 
+Records an admin has marked ``removed`` (see ``util.removal``) are skipped
+entirely, so a soft-deleted event or badge never reaches a page.
+
 ``earned_only=False`` switches events mode to the *participant* view: every
 standing is returned, badge or not. Admin pickers use it so a trainer or deck
 that showed up at an event without earning a badge is still suggested next time.
@@ -103,6 +106,9 @@ def normalize_records(records, mode: str = 'badges', earned_only: bool = True) -
 
     for record in records:
         if not isinstance(record, dict):
+            continue
+        if record.get('removed'):
+            # Soft-deleted by an admin (see util.removal) -- off every board.
             continue
         if mode == 'events':
             derived, warns = _normalize_event_record(record, earned_only=earned_only)
