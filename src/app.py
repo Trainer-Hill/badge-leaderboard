@@ -1,5 +1,6 @@
 import dotenv
 import os
+import secrets
 
 dotenv.load_dotenv(override=True)
 IS_PROD = os.environ.get('FLASK_ENV', 'production') == 'production'
@@ -91,6 +92,28 @@ assets = [f'/assets/energy_types/{t.lower()}.svg' for t in [
 ]
 
 
+def load_secret_key():
+    """Return the Flask session-signing key from ``TH_BL_SECRET_KEY``.
+
+    The admin pages are gated only by the signed session cookie, so this key
+    must be random, private and never committed. In production the app refuses
+    to start without it; in development an ephemeral random key is used (admin
+    sessions then reset on every restart).
+    """
+    key = os.getenv('TH_BL_SECRET_KEY', '').strip()
+    if key:
+        if IS_PROD and len(key) < 32:
+            raise RuntimeError('TH_BL_SECRET_KEY must be at least 32 characters.')
+        return key
+    if IS_PROD:
+        raise RuntimeError(
+            'TH_BL_SECRET_KEY is not set. Generate one with: '
+            'python -c "import secrets; print(secrets.token_hex(32))"'
+        )
+    print('TH_BL_SECRET_KEY not set; using a random key for this dev run')
+    return secrets.token_hex(32)
+
+
 dash_auth.BasicAuth(
     app=app,
     public_routes=[
@@ -113,7 +136,15 @@ dash_auth.BasicAuth(
     ] + assets,
     auth_func=check_user,
     user_groups=get_user_groups,
-    secret_key='TODO GENERATE A SECURE KEY HERE BOI',
+    secret_key=load_secret_key(),
+)
+
+# The session cookie carries the admin role: keep it out of JS, off plain HTTP
+# in production, and off cross-site requests.
+app.server.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_COOKIE_SECURE=IS_PROD,
 )
 
 

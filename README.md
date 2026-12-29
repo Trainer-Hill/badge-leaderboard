@@ -63,6 +63,11 @@ Accounts come from two sources (merged, so either works):
 
 Other env vars:
 
+- `TH_BL_SECRET_KEY` – **required in production** (min 32 chars). Signs the
+  session cookie that gates the admin pages, so keep it private and never
+  commit it. Generate one with
+  `python -c "import secrets; print(secrets.token_hex(32))"`. Changing it logs
+  everyone out. Without it, dev runs use a random per-run key.
 - `TH_BL_FILE` – default badge file, defaults to `example.jsonl`.
 
 Password hashes are PBKDF2-SHA256. Generate one with:
